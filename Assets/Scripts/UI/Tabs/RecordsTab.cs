@@ -11,7 +11,7 @@ using UnityEngine;
 public static class RecordsTab
 {
     static int section;
-    static readonly string[] Sections = { "Chronicle", "Rulers", "Families", "People" };
+    static readonly string[] Sections = { "Chronicle", "Rulers", "Families", "People", "Achievements" };
     static int peopleFilter;  // 0 living, 1 the dead, 2 notable
     static readonly string[] PeopleFilters = { "Living", "The dead", "Notable" };
     static int openStoryId = -1;
@@ -27,6 +27,7 @@ public static class RecordsTab
             case 1: DrawRulers(); break;
             case 2: DrawFamilies(width); break;
             case 3: DrawPeople(width); break;
+            case 4: DrawAchievements(); break;
         }
     }
 
@@ -126,5 +127,27 @@ public static class RecordsTab
             }
         }
         if (shown == 0) GUILayout.Label("No one yet.", UIStyle.LabelSmall);
+    }
+
+    static void DrawAchievements()
+    {
+        var am = AchievementManager.Instance;
+        if (am == null) return;
+        GUILayout.Label("Unlocked: " + am.UnlockedCount() + " / " + am.All.Count + "   (kept across every game you play)", UIStyle.LabelBold);
+        foreach (AchievementManager.Tier tier in System.Enum.GetValues(typeof(AchievementManager.Tier)))
+        {
+            TabWindowUI.Header(char.ToUpper(AchievementManager.TierName(tier)[0]) + AchievementManager.TierName(tier).Substring(1));
+            foreach (var a in am.All)
+            {
+                if (a.tier != tier) continue;
+                GUILayout.BeginHorizontal();
+                GUILayout.Label((a.Unlocked ? "[X] " : "[  ] ") + a.name, a.Unlocked ? UIStyle.LabelBold : UIStyle.Label, GUILayout.Width(260f));
+                GUILayout.Label(a.description, UIStyle.LabelSmall);
+                GUILayout.EndHorizontal();
+            }
+        }
+        TabWindowUI.Header("Epithet board (titles your rulers have earned, all games)");
+        var eps = AchievementManager.EarnedEpithets();
+        GUILayout.Label(eps.Length == 0 ? "None yet. A ruler's title goes here when their reign ends." : string.Join(",  ", eps), UIStyle.Label);
     }
 }

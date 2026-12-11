@@ -19,6 +19,12 @@ public class GridMap : MonoBehaviour
     public float HalfSize => Size / 2f;
 
     Building[,] occupied;   // which building sits on each cell (null = free)
+    bool[,] blocked;        // land you can't build on (other kingdoms' villages and borders)
+    public Texture2D GroundTexture { get; private set; }
+    public int Seed { get; private set; }
+
+    // Loading a saved game sets this before the map is made, so the same map comes back.
+    public static int PendingSeed;
     Renderer groundRenderer;
 
     public Renderer GroundRenderer => groundRenderer;
@@ -28,9 +34,16 @@ public class GridMap : MonoBehaviour
         Instance = this;
         Size = Game.Settings.mapSize;
         occupied = new Building[Size, Size];
+        blocked = new bool[Size, Size];
+
+        // The map is made from a "seed" number: same seed = same map (used by saving).
+        Seed = PendingSeed != 0 ? PendingSeed : Random.Range(1, int.MaxValue);
+        PendingSeed = 0;
+        Random.InitState(Seed);
 
         CreateGround();
         CreateNature();
+        Random.InitState(System.Environment.TickCount); // everything after the map is random again
     }
 
     // ---------- Converting between world positions and cells ----------
@@ -70,7 +83,7 @@ public class GridMap : MonoBehaviour
             for (int y = 0; y < size; y++)
             {
                 var c = new Vector2Int(origin.x + x, origin.y + y);
-                if (!IsInside(c) || occupied[c.x, c.y] != null) return false;
+                if (!IsInside(c) || occupied[c.x, c.y] != null || blocked[c.x, c.y]) return false;
             }
         return true;
     }
@@ -83,6 +96,37 @@ public class GridMap : MonoBehaviour
     }
 
     public Building GetBuildingAt(Vector2Int cell) => IsInside(cell) ? occupied[cell.x, cell.y] : null;
+
+    // Marks a circle of land as not buildable (or buildable again).
+    public void SetBlockedCircle(Vector3 centre, float radius, bool isBlocked)
+    {
+        Vector2Int c = WorldToCell(centre);
+        int r = Mathf.CeilToInt(radius);
+        for (int x = c.x - r; x <= c.x + r; x++)
+            for (int y = c.y - r; y <= c.y + r; y++)
+            {
+                if (!IsInside(new Vector2Int(x, y))) continue;
+                if ((x - c.x) * (x - c.x) + (y - c.y) * (y - c.y) <= r * r) blocked[x, y] = isBlocked;
+            }
+    }
+
+    // Removes trees and rocks in a circle (to make room for a rival village).
+    public void ClearNatureCircle(Vector3 centre, float radius)
+    {
+        for (int i = NatureNode.All.Count - 1; i >= 0; i--)
+        {
+            Vector3 d = NatureNode.All[i].transform.position - centre;
+            d.y = 0f;
+            if (d.magnitude <= radius) DestroyImmediate(NatureNode.All[i].gameObject);
+        }
+    }
+
+    // Is this cell on a road? (people walk faster)
+    public bool IsRoad(Vector3 world)
+    {
+        var b = GetBuildingAt(WorldToCell(world));
+        return b != null && b.Def.type == BuildingType.Road && b.IsComplete;
+    }
 
     // Removes trees and rocks standing where a building is placed.
     public void ClearNature(Vector2Int origin, int size)
@@ -118,6 +162,7 @@ public class GridMap : MonoBehaviour
             for (int y = 0; y < Size; y++)
                 tex.SetPixel(x, y, (x + y) % 2 == 0 ? a : b);
         tex.Apply();
+        GroundTexture = tex;
 
         groundRenderer = ground.GetComponent<Renderer>();
         groundRenderer.material.mainTexture = tex;

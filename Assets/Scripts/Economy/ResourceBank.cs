@@ -71,20 +71,74 @@ public class ResourceBank : MonoBehaviour
         return taken;
     }
 
-    public bool CanAfford(BuildingDef def)
+    // "multiplier" is used for upgrades (cost x level) and refunds (half).
+    public bool CanAfford(BuildingDef def, float multiplier = 1f)
     {
-        return Get(ResourceType.Wood) >= def.costWood && Get(ResourceType.Stone) >= def.costStone;
+        float discount = TechManager.StoneDiscount;
+        return Get(ResourceType.Wood) >= Mathf.Round(def.costWood * multiplier)
+            && Get(ResourceType.Stone) >= Mathf.Round(def.costStone * multiplier * discount)
+            && Get(ResourceType.Iron) >= Mathf.Round(def.costIron * multiplier);
     }
 
-    public void Pay(BuildingDef def)
+    public void Pay(BuildingDef def, float multiplier = 1f)
     {
-        amounts[(int)ResourceType.Wood] -= def.costWood;
-        amounts[(int)ResourceType.Stone] -= def.costStone;
+        float discount = TechManager.StoneDiscount;
+        amounts[(int)ResourceType.Wood] -= Mathf.Round(def.costWood * multiplier);
+        amounts[(int)ResourceType.Stone] -= Mathf.Round(def.costStone * multiplier * discount);
+        amounts[(int)ResourceType.Iron] -= Mathf.Round(def.costIron * multiplier);
     }
 
-    public void Refund(BuildingDef def)
+    public void Refund(BuildingDef def, float multiplier = 1f)
     {
-        amounts[(int)ResourceType.Wood] += def.costWood;
-        amounts[(int)ResourceType.Stone] += def.costStone;
+        amounts[(int)ResourceType.Wood] += Mathf.Round(def.costWood * multiplier);
+        amounts[(int)ResourceType.Stone] += Mathf.Round(def.costStone * multiplier);
+        amounts[(int)ResourceType.Iron] += Mathf.Round(def.costIron * multiplier);
+    }
+
+    // ---------- Food (several kinds are edible) ----------
+
+    // All edible food, counted in "food value" (bread is worth 1.5, meat 1.2...).
+    public float FoodTotal()
+    {
+        float total = 0f;
+        foreach (var t in ResourceInfo.Edible) total += Get(t) * ResourceInfo.FoodValue(t);
+        return total;
+    }
+
+    // Eats up to "value" worth of food, most perishable first.
+    // Returns how much was eaten, and which kinds (for the food-variety happiness bonus).
+    public float TakeFood(float value, out int kindsEaten)
+    {
+        kindsEaten = 0;
+        float eaten = 0f;
+        foreach (var t in ResourceInfo.Edible)
+        {
+            if (eaten >= value - 0.001f) break;
+            float worth = ResourceInfo.FoodValue(t);
+            float units = Mathf.Min(Get(t), (value - eaten) / worth);
+            if (units <= 0.001f) continue;
+            Take(t, units);
+            eaten += units * worth;
+            kindsEaten++;
+        }
+        return eaten;
+    }
+
+    // ---------- Saving ----------
+    public float[] SaveAmounts() => (float[])amounts.Clone();
+    public float[] SaveTotals() => (float[])totalGathered.Clone();
+    public void Restore(float[] savedAmounts, float[] savedTotals)
+    {
+        if (savedAmounts != null) for (int i = 0; i < savedAmounts.Length && i < amounts.Length; i++) amounts[i] = savedAmounts[i];
+        if (savedTotals != null) for (int i = 0; i < savedTotals.Length && i < totalGathered.Length; i++) totalGathered[i] = savedTotals[i];
+        Array.Copy(amounts, atSeasonStart, amounts.Length);
+    }
+
+    // Change of food (all kinds) this season, for the top bar arrow.
+    public float FoodChangeThisSeason()
+    {
+        float change = 0f;
+        foreach (var t in ResourceInfo.Edible) change += ChangeThisSeason(t) * ResourceInfo.FoodValue(t);
+        return change;
     }
 }

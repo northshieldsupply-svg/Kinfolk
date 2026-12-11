@@ -101,6 +101,7 @@ public class KingdomManager : MonoBehaviour
                 soldierQuality = Random.Range(3f, 5.5f),
                 opinion = Random.Range(-25f, 30f),
                 roughGuessNoise = Random.Range(-0.4f, 0.4f),
+                discovered = i < 2,   // two neighbours have already sent word
             };
             Kingdoms.Add(k);
         }
@@ -111,17 +112,20 @@ public class KingdomManager : MonoBehaviour
     King KingStats => new King(VillagerManager.Instance.King);
 
     // Small wrapper so diplomacy still works (badly) if the king is gone.
+    // Diplomacy includes the council and kingdom bonuses.
     struct King
     {
         public readonly int diplomacy, intrigue, martial;
         public King(Villager v)
         {
             var r = v != null ? v.Data.ruler : null;
-            diplomacy = r != null ? r.diplomacy : 3;
+            diplomacy = PoliticsManager.EffectiveDiplomacy();
             intrigue = r != null ? r.intrigue : 3;
             martial = r != null ? r.martial : 3;
         }
     }
+
+    static HappinessManager Mood => HappinessManager.Instance;
 
     static bool SpendGold(int amount)
     {
@@ -171,7 +175,8 @@ public class KingdomManager : MonoBehaviour
     public int GoldIncomePerSeason()
     {
         var s = Game.Settings;
-        int income = s.goldPerSeason;
+        var seat = BuildingManager.Instance.RoyalSeat;
+        int income = s.goldPerSeason + (seat != null ? (seat.Level - 1) * 4 : 0) + TechManager.GoldBonus;
         foreach (var k in Kingdoms)
         {
             if (!k.IsIndependent && k.fate == KingdomFate.Vassal) income += s.goldPerVassal;
@@ -191,10 +196,11 @@ public class KingdomManager : MonoBehaviour
     public void SendEnvoy(RivalKingdom k)
     {
         if (k.envoyCooldown > 0 || !SpendGold(EnvoyCost)) return;
-        float gain = 3f + KingStats.diplomacy + Random.Range(0f, 3f);
+        float gain = (3f + KingStats.diplomacy + Random.Range(0f, 3f)) * TechManager.OpinionGainMultiplier;
         if (k.atWar) gain *= 0.5f;
         k.ChangeOpinion(gain);
         k.envoyCooldown = 1;
+        if (RivalMap.Instance != null) RivalMap.Instance.SendWalker(k, RivalMap.WalkerKind.Envoy);
 
         string learned = Random.value < 0.6f ? k.RevealTrait() : null;
         string msg = "Your envoy visited " + k.name + ". Opinion +" + Mathf.RoundToInt(gain) + ".";
@@ -206,21 +212,23 @@ public class KingdomManager : MonoBehaviour
     {
         if (food)
         {
-            if (ResourceBank.Instance.Get(ResourceType.Food) < GiftFood)
+            if (ResourceBank.Instance.FoodTotal() < GiftFood)
             {
                 GameEvents.RaiseNotify("Not enough food to send (need " + GiftFood + ").", GameEvents.Attention);
                 return;
             }
-            ResourceBank.Instance.Take(ResourceType.Food, GiftFood);
+            ResourceBank.Instance.TakeFood(GiftFood, out _);
         }
         else if (!SpendGold(GiftGold)) return;
 
-        float gain = (food ? 6f : 9f) + KingStats.diplomacy * 0.5f;
+        float gain = ((food ? 6f : 9f) + KingStats.diplomacy * 0.5f) * TechManager.OpinionGainMultiplier;
         if (k.HasTrait("Greedy")) gain *= 1.5f;
         if (k.HasTrait("Generous")) gain *= 0.8f;
         if (k.atWar) gain *= 0.4f;
         k.ChangeOpinion(gain);
         if (Reign != null) Reign.giftsGiven++;
+        if (Mood != null) Mood.recentGifts++;
+        if (RivalMap.Instance != null) RivalMap.Instance.SendWalker(k, RivalMap.WalkerKind.Cart);
         GameEvents.RaiseNotify(k.name + " accepted your gift of " + (food ? GiftFood + " food" : GiftGold + " gold") +
                                ". Opinion +" + Mathf.RoundToInt(gain) + ".", GameEvents.News);
     }
@@ -237,6 +245,9 @@ public class KingdomManager : MonoBehaviour
         k.treaty = TreatyStatus.TradePact;
         k.ChangeOpinion(5f);
         if (Reign != null) Reign.treatiesSigned++;
+        ReignStats.Current.treaties++;
+        if (Mood != null) Mood.recentTreaties++;
+        if (Random.value < 0.5f && TechManager.Instance != null) TechManager.Instance.LearnFromKingdom(k.name);
         Chronicle("Signed a trade pact with " + k.name + ".");
         GameEvents.RaiseNotify("Trade pact signed with " + k.name + "! +" + Game.Settings.goldPerTradePact + " gold every season.", GameEvents.News);
     }
@@ -253,6 +264,8 @@ public class KingdomManager : MonoBehaviour
         k.treaty = TreatyStatus.Alliance;
         k.ChangeOpinion(8f);
         if (Reign != null) Reign.treatiesSigned++;
+        ReignStats.Current.treaties++;
+        if (Mood != null) Mood.recentTreaties++;
         Chronicle("Formed an alliance with " + k.name + ".");
         GameEvents.RaiseNotify(k.name + " is now your ally!", GameEvents.News);
     }
@@ -269,11 +282,28 @@ public class KingdomManager : MonoBehaviour
         k.marriageTie = true;
         k.ChangeOpinion(20f);
         if (Reign != null) Reign.marriagesArranged++;
+        ReignStats.Current.marriages++;
+        if (TechManager.Instance != null) TechManager.Instance.LearnFromKingdom(k.name);
 
         // A noble of their house comes to live at your court.
         Vector3 at = BuildingManager.Instance.RoyalSeat != null ? BuildingManager.Instance.RoyalSeat.DoorPosition : Vector3.zero;
         var noble = VillagerManager.Instance.Spawn(VillagerGenerator.CreateForeignNoble(k.dynasty, k.name), at + new Vector3(0f, 0f, -2f));
         VillagerManager.Instance.AssignHomes();
+        // Agreed design: your son marries their daughter (or the other way round), if you have a child of age.
+        var king = VillagerManager.Instance.King;
+        if (king != null)
+        {
+            foreach (int id in king.Data.childrenIds)
+            {
+                var child = VillagerManager.Instance.FindById(id);
+                if (child == null || child.Data.IsMarried || child.Data.age < 16) continue;
+                if (child.Data.isMale == noble.Data.isMale) noble.Data.isMale = !child.Data.isMale;
+                noble.Data.royalTitle = child.Data.isMale ? "Princess" : "Prince";
+                noble.Data.firstName = VillagerGenerator.RandomFirstName(noble.Data.isMale);
+                FamilyManager.Instance.Marry(child, noble);
+                break;
+            }
+        }
         if (HallOfRecords.Instance != null) HallOfRecords.Instance.AddLifeEvent(noble, "joined your court through a royal marriage with " + k.name + ".");
 
         Chronicle("A royal marriage joined your house with the " + k.dynasty + " of " + k.name + ".");
@@ -295,6 +325,11 @@ public class KingdomManager : MonoBehaviour
         k.fate = KingdomFate.United;
         k.treaty = TreatyStatus.None;
         if (Reign != null) Reign.kingdomsUnited++;
+        ReignStats.Current.unions++;
+        if (TechManager.Instance != null) { TechManager.Instance.LearnFromKingdom(k.name); TechManager.Instance.LearnFromKingdom(k.name); }
+        // Peaceful merges risk revolts against the new king (agreed design).
+        HappinessManager.Instance.AddModifier("newcomers from " + k.name + " settling in", -3f, 4);
+        if (RivalMap.Instance != null) RivalMap.Instance.Refresh(k);
         Chronicle(k.name + " united with your kingdom in peace. " + joined + " people joined you.");
         GameEvents.RaiseNotify(k.name + " has joined your kingdom! " + joined + " new people are coming. Build houses!", GameEvents.News);
         CheckWorldUnited();
@@ -314,6 +349,7 @@ public class KingdomManager : MonoBehaviour
             other.ChangeOpinion(other.treaty == TreatyStatus.Alliance ? -2f : -6f);
         }
         Chronicle("Declared war on " + k.name + ".");
+        if (Mood != null) Mood.recentWars++;
         GameEvents.RaiseNotify("You declared war on " + k.name + ". Other kingdoms are watching...", GameEvents.Urgent);
     }
 
@@ -347,9 +383,31 @@ public class KingdomManager : MonoBehaviour
         collusion = Mathf.Clamp(collusion + 15f, 0f, 100f);
         foreach (var other in Kingdoms) if (other.IsIndependent) other.ChangeOpinion(-8f);
         if (Reign != null) Reign.kingdomsConquered++;
+        ReignStats.Current.conquests++;
+        if (Mood != null) Mood.recentConquests++;
+        if (RivalMap.Instance != null) RivalMap.Instance.Refresh(k);
         Chronicle("Conquered " + k.name + ". " + joined + " survivors were brought into your kingdom.");
         GameEvents.RaiseNotify("You conquered " + k.name + "! " + joined + " people join you, but they are not very loyal.", GameEvents.Attention);
         CheckWorldUnited();
+    }
+
+    // Agreed duel rules: winner takes the territory, and the loser's army joins the winner.
+    public void AnnexByDuel(RivalKingdom k)
+    {
+        int soldiers = Mathf.Clamp(k.soldiers, 0, 10);
+        Annex(k);
+        // Their soldiers arrive as your soldiers (but they're not loyal yet).
+        Vector3 at = BuildingManager.Instance.RoyalSeat != null ? BuildingManager.Instance.RoyalSeat.DoorPosition : Vector3.zero;
+        for (int i = 0; i < soldiers; i++)
+        {
+            var d = VillagerGenerator.CreateNewcomer(k.dynasty, true);
+            d.origin = k.name;
+            d.isMale = true;
+            d.firstName = VillagerGenerator.RandomFirstName(true);
+            var v = VillagerManager.Instance.Spawn(d, at + new Vector3(Random.Range(-5f, 5f), 0f, -6f));
+            v.SetSoldier(true);
+        }
+        VillagerManager.Instance.AssignHomes();
     }
 
     // You beat their army: they keep their land but pay you every season.
@@ -360,6 +418,8 @@ public class KingdomManager : MonoBehaviour
         k.opinion = -15f;
         collusion = Mathf.Clamp(collusion + 8f, 0f, 100f);
         if (Reign != null) Reign.vassalsMade++;
+        ReignStats.Current.conquests++;
+        if (RivalMap.Instance != null) RivalMap.Instance.Refresh(k);
         Chronicle(k.name + " bent the knee and became your vassal.");
         GameEvents.RaiseNotify(k.name + " is now your vassal and will pay " + Game.Settings.goldPerVassal + " gold every season.", GameEvents.News);
         CheckWorldUnited();
@@ -368,7 +428,7 @@ public class KingdomManager : MonoBehaviour
     int BringPeopleOver(RivalKingdom k, bool conquered)
     {
         // Their people walk in as real villagers. Capped for now so the phone stays fast.
-        int count = Mathf.Clamp(k.population, 0, 20);
+        int count = Mathf.Clamp(k.population, 0, 25);
         Vector3 at = BuildingManager.Instance.RoyalSeat != null ? BuildingManager.Instance.RoyalSeat.DoorPosition : Vector3.zero;
         string family = k.dynasty;
         for (int i = 0; i < count; i++)
@@ -389,8 +449,25 @@ public class KingdomManager : MonoBehaviour
     {
         if (WorldUnited || CountIndependent() > 0) return;
         WorldUnited = true;
-        Chronicle("Every kingdom of the known world now answers to your crown.");
-        GameEvents.RaiseNotify("You rule the whole known world! (More of the world will be revealed in later versions.)", GameEvents.News);
+        Chronicle("Every kingdom of the world now answers to your crown.");
+        if (GameOverManager.Instance != null)
+            GameOverManager.Instance.Victory("You rule the world", "Every kingdom answers to your crown, " + (GameOverManager.AsteroidYear - GameClock.Instance.Year) + " years before the asteroid.");
+    }
+
+    public void Discover(RivalKingdom k)
+    {
+        if (k.discovered) return;
+        k.discovered = true;
+        GameEvents.RaiseNotify("Your people found the kingdom of " + k.name + "! Open the Diplomacy tab.", GameEvents.News, k.villagePosition);
+        Chronicle("Discovered the kingdom of " + k.name + ".");
+    }
+
+    public void RestoreKingdoms(List<RivalKingdom> saved, float savedCollusion)
+    {
+        Kingdoms.Clear();
+        Kingdoms.AddRange(saved);
+        collusion = savedCollusion;
+        foreach (var k in Kingdoms) if (k.traitKnown == null || k.traitKnown.Length != 3) k.traitKnown = new bool[3];
     }
 
     // ---------- Simulation ----------
@@ -399,6 +476,11 @@ public class KingdomManager : MonoBehaviour
     {
         // Gold income from the royal seat, trade and vassals.
         ResourceBank.Instance.Add(ResourceType.Gold, GoldIncomePerSeason());
+
+        // Merchant carts roll to your trade partners.
+        if (RivalMap.Instance != null)
+            foreach (var k in Kingdoms)
+                if (k.IsIndependent && !k.atWar && k.treaty != TreatyStatus.None) RivalMap.Instance.SendWalker(k, RivalMap.WalkerKind.Cart);
 
         collusion = Mathf.Max(0f, collusion - 2f);
 
@@ -437,7 +519,7 @@ public class KingdomManager : MonoBehaviour
                 if (!MilitaryManager.Instance.BattleRunning && k.soldiers > 0 && Random.value < attackChance)
                     MilitaryManager.Instance.StartBattle(k, weAttack: false);
             }
-            else if (k.opinion < -50f && k.Strength > MilitaryManager.Instance.DefenseStrength() * 1.2f && Random.value < 0.1f)
+            else if (k.discovered && k.opinion < -50f && k.Strength > MilitaryManager.Instance.DefenseStrength() * 1.2f && Random.value < 0.1f)
             {
                 k.atWar = true;
                 k.seasonsAtWar = 0;
@@ -453,7 +535,7 @@ public class KingdomManager : MonoBehaviour
         {
             foreach (var k in Kingdoms)
             {
-                if (!k.IsIndependent || k.atWar || k.treaty == TreatyStatus.Alliance || k.opinion > 0f) continue;
+                if (!k.IsIndependent || !k.discovered || k.atWar || k.treaty == TreatyStatus.Alliance || k.opinion > 0f) continue;
                 if (Random.value < 0.35f)
                 {
                     k.atWar = true;
@@ -501,9 +583,10 @@ public class KingdomManager : MonoBehaviour
             }
 
             // Small kingdoms that aren't tied to you may collapse (frees land).
-            if (!k.atWar && k.treaty == TreatyStatus.None && k.population < 15 && Random.value < 0.08f)
+            if (!k.atWar && k.treaty == TreatyStatus.None && k.population < 15 && Random.value < 0.08f && CountIndependent() > Kingdoms.Count / 2)
             {
                 k.fate = KingdomFate.Collapsed;
+                if (RivalMap.Instance != null) RivalMap.Instance.Refresh(k);
                 Chronicle(k.name + " collapsed. Its lands lie empty.");
                 GameEvents.RaiseNotify(k.name + " has collapsed. Its land is free for the taking.", GameEvents.News);
                 CheckWorldUnited();

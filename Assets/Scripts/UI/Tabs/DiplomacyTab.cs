@@ -21,8 +21,10 @@ public static class DiplomacyTab
 
         // ---- List ----
         GUILayout.Space(6f);
+        int hidden = 0;
         foreach (var k in km.Kingdoms)
         {
+            if (!k.discovered) { hidden++; continue; }
             if (k.id == selectedId) selected = k;
             GUILayout.BeginHorizontal();
 
@@ -48,6 +50,8 @@ public static class DiplomacyTab
             GUILayout.EndHorizontal();
         }
 
+        if (hidden > 0)
+            GUILayout.Label(hidden + " more kingdoms are out there, not yet found. Send scouts (Military tab) or build watchtowers.", UIStyle.LabelSmall);
         if (selected != null) DrawDetail(selected, width);
         else GUILayout.Label("Tap a kingdom to see its ruler and what you can do.", UIStyle.LabelSmall);
     }

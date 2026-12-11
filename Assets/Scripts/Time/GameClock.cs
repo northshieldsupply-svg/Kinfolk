@@ -78,6 +78,16 @@ public class GameClock : MonoBehaviour
 
     public string DateText => CurrentSeason + ", Year " + Year;
 
+    public float SeasonTimer => seasonTimer;
+
+    // Used by loading a saved game.
+    public void Restore(Season season, int year, float timer)
+    {
+        CurrentSeason = season;
+        Year = year;
+        seasonTimer = timer;
+    }
+
     void OnDestroy()
     {
         Time.timeScale = 1f; // don't leave the Editor paused after stopping

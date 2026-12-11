@@ -55,12 +55,38 @@ public class VillagerData
     [Tooltip("The kingdom this person came from. Empty = born in your kingdom.")]
     public string origin = "";
 
+    [Header("Family (ids of other villagers, 0 = none)")]
+    public int spouseId;
+    public int fatherId;
+    public int motherId;
+    public System.Collections.Generic.List<int> childrenIds = new System.Collections.Generic.List<int>();
+    public int bornYear;
+
+    [Header("Hidden")]
+    [Tooltip("HIDDEN. The age this person dies of old age (healers add years).")]
+    public int deathAge = 65;
+    [Tooltip("HIDDEN. 0-100. At 100 they attempt a coup. Only spymasters can see it.")]
+    public float coupMeter;
+    public bool plotDiscovered;   // the player knows they're plotting
+
+    [Header("Happiness 0-100")]
+    public float happiness = 60f;
+    public string happinessReasons = "";   // shown in the villager panel
+
+    [Header("Roles")]
+    public bool isCouncillor;
+    public bool wasPassedOver;   // an elder child skipped in the succession (resentful!)
+    public float grief;          // sadness from a death in the family, fades over time
+    public bool sick;            // has the plague
+
     // Only filled in for the king (and later heirs). The six agreed ruler stats.
     public RulerStats ruler;
 
     // ---------- Helpers ----------
 
     public string FullName => string.IsNullOrEmpty(surname) ? firstName : firstName + " " + surname;
+    public bool IsChild => age < 14;
+    public bool IsMarried => spouseId != 0;
     public string DisplayName => IsRoyal ? royalTitle + " " + firstName : FullName;
 
     public SkillValue GetSkill(Skill s) => skills[(int)s];

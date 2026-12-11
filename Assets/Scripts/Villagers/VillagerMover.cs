@@ -53,7 +53,10 @@ public class VillagerMover : MonoBehaviour
             return;
         }
 
-        transform.position = Vector3.MoveTowards(transform.position, Destination, speed * Time.deltaTime);
+        // Roads make people 50% faster; having horses around helps a bit too.
+        float mult = GridMap.Instance != null && GridMap.Instance.IsRoad(transform.position) ? 1.5f : 1f;
+        if (ResourceBank.Instance != null && ResourceBank.Instance.Get(ResourceType.Horses) >= 3f) mult *= 1.1f;
+        transform.position = Vector3.MoveTowards(transform.position, Destination, speed * mult * Time.deltaTime);
         Quaternion face = Quaternion.LookRotation(toTarget.normalized, Vector3.up);
         transform.rotation = Quaternion.Slerp(transform.rotation, face, 1f - Mathf.Exp(-turnSpeed * Time.deltaTime));
 

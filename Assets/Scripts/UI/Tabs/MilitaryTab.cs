@@ -8,8 +8,8 @@ using UnityEngine;
 
 public static class MilitaryTab
 {
-    static int section;  // 0 army, 1 wars, 2 spies
-    static readonly string[] Sections = { "Army", "Wars", "Spies" };
+    static int section;  // 0 army, 1 wars, 2 spies, 3 scouts
+    static readonly string[] Sections = { "Army", "Wars", "Spies", "Scouts" };
     static int spyTargetId = -1;
 
     public static void Draw(float width)
@@ -20,6 +20,7 @@ public static class MilitaryTab
             case 0: DrawArmy(width); break;
             case 1: DrawWars(width); break;
             case 2: DrawSpies(width); break;
+            case 3: DrawScouts(width); break;
         }
     }
 
@@ -96,9 +97,32 @@ public static class MilitaryTab
             GUILayout.Label("Enemy: " + DiplomacyTab.StrengthGuess(k) + "   (at war " + k.seasonsAtWar + " seasons)", UIStyle.LabelSmall, GUILayout.Width(420f));
             if (GUILayout.Button("ATTACK", UIStyle.Button, GUILayout.Width(110f)))
                 TabWindowUI.Later(() => mm.StartBattle(target, weAttack: true));
+            if (GUILayout.Button("Duel", UIStyle.Button, GUILayout.Width(90f)))
+                TabWindowUI.Later(() => AskDuel(target));
             GUILayout.EndHorizontal();
+            GUILayout.Label("    Their champion: " + mm.ChampionIntel(k), UIStyle.LabelSmall);
         }
         if (!any) GUILayout.Label("You are at peace. Declare war from the Diplomacy tab (last resort!).", UIStyle.Label);
+        GUILayout.Label("A champion duel settles a whole war in one fight: win and their kingdom and army are yours; " +
+                        "lose and your king surrenders, which ENDS THE GAME.", UIStyle.LabelSmall);
+    }
+
+    // Pick a champion in a popup, then start the duel.
+    static void AskDuel(RivalKingdom k)
+    {
+        var mm = MilitaryManager.Instance;
+        var picks = mm.ChampionCandidates();
+        var choices = new List<PopupUI.Choice>();
+        foreach (var v in picks)
+        {
+            Villager who = v;
+            string label = (v == VillagerManager.Instance.King ? "The king himself: " : "") + v.Data.DisplayName + " (power " + MilitaryManager.ChampionPower(v).ToString("0.0") + ")";
+            choices.Add(new PopupUI.Choice(label, () => { TabWindowUI.Instance.Close(); mm.StartDuel(k, who); }));
+        }
+        choices.Add(new PopupUI.Choice("Not now", null));
+        PopupUI.Show("Champion duel with " + k.name,
+            mm.ChampionIntel(k) + "\n\nNo one knows the true odds until the fight starts, and they may swap champions. " +
+            "If your champion loses, your king must surrender and the game is over.", choices.ToArray());
     }
 
     // ---------------- SPIES ----------------
@@ -155,7 +179,7 @@ public static class MilitaryTab
         foreach (var k in km.Kingdoms)
         {
             if (!k.IsIndependent && k.fate != KingdomFate.Vassal) continue;
-            if (mm.SpyIn(k) != null) continue;
+            if (!k.discovered || mm.SpyIn(k) != null) continue;
             if (k.id == spyTargetId) target = k;
             int id = k.id;
             if (GUILayout.Button(k.name, k.id == spyTargetId ? UIStyle.ButtonSelected : UIStyle.Button, GUILayout.Width(130f)))
@@ -185,5 +209,54 @@ public static class MilitaryTab
             GUILayout.EndHorizontal();
         }
         if (candidates.Count == 0) GUILayout.Label("Nobody available (soldiers and royals can't spy).", UIStyle.LabelSmall);
+    }
+
+    // ---------------- SCOUTS ----------------
+    static readonly string[] Directions = { "North", "North-east", "East", "South-east", "South", "South-west", "West", "North-west" };
+
+    static void DrawScouts(float width)
+    {
+        var km = KingdomManager.Instance;
+        int found = 0, total = 0;
+        foreach (var k in km.Kingdoms) { total++; if (k.discovered) found++; }
+        GUILayout.Label("Most of the world is hidden. Scouts walk far out and come back, revealing land and kingdoms on the way. " +
+                        "Watchtowers reveal land around them too.", UIStyle.LabelSmall);
+        GUILayout.Label("Kingdoms found: " + found + " / " + total, UIStyle.LabelBold);
+
+        TabWindowUI.Header("Out scouting");
+        bool any = false;
+        foreach (var v in VillagerManager.Instance.All)
+            if (v.IsScouting) { any = true; GUILayout.Label(v.Data.FullName, UIStyle.Label); }
+        if (!any) GUILayout.Label("Nobody is out scouting.", UIStyle.LabelSmall);
+
+        TabWindowUI.Header("Send a scout (fastest walkers are just anyone free)");
+        var pool = new List<Villager>();
+        foreach (var v in VillagerManager.Instance.All) if (v.CanWork && !v.IsScouting) pool.Add(v);
+        pool.Sort((a, b) => b.Data.GetSkill(Skill.Gathering).level.CompareTo(a.Data.GetSkill(Skill.Gathering).level));
+        if (pool.Count == 0) { GUILayout.Label("Nobody free to send.", UIStyle.LabelSmall); return; }
+        Villager scout = pool[0];
+        GUILayout.Label("Next scout: " + scout.Data.FullName + " (" + scout.JobName + "). They leave their job for the trip.", UIStyle.Label);
+        GUILayout.BeginHorizontal();
+        for (int i = 0; i < Directions.Length; i++)
+        {
+            int dir = i;
+            if (GUILayout.Button(Directions[i], UIStyle.Button, GUILayout.Width(110f)))
+                TabWindowUI.Later(() => SendScout(scout, dir));
+            if (i == 3) { GUILayout.FlexibleSpace(); GUILayout.EndHorizontal(); GUILayout.BeginHorizontal(); }
+        }
+        GUILayout.FlexibleSpace();
+        GUILayout.EndHorizontal();
+    }
+
+    static void SendScout(Villager v, int dir)
+    {
+        if (v == null || !v.IsAlive) return;
+        var map = GridMap.Instance;
+        float angle = (90f - dir * 45f) * Mathf.Deg2Rad;
+        float reach = map.HalfSize * 0.85f;
+        Vector3 target = new Vector3(Mathf.Cos(angle) * reach, 0f, Mathf.Sin(angle) * reach);
+        v.Unassign();
+        v.Brain.Scout(target);
+        GameEvents.RaiseNotify(v.Data.FullName + " sets out to scout the " + Directions[dir].ToLower() + ".", GameEvents.News);
     }
 }

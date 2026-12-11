@@ -53,6 +53,12 @@ public class Battle
     public bool choiceMade;
     public string result = "";
     public GameSpeed speedBefore;
+
+    // Champion duels
+    public bool isDuel;
+    public Villager champion;
+    public string enemyChampion = "";
+    public float enemyChampionPower;
 }
 
 public class MilitaryManager : MonoBehaviour
@@ -126,24 +132,42 @@ public class MilitaryManager : MonoBehaviour
         int martial = king != null && king.Data.ruler != null ? king.Data.ruler.martial : 3;
         var commander = Commander();
         float lead = commander != null ? commander.Data.GetSkill(Skill.Leadership).level : 0f;
-        return 1f + (martial - 5) * 0.05f + lead * 0.04f;
+        float barracks = BuildingManager.Instance.LevelSum(BuildingType.Barracks) * 0.05f;
+        return (1f + (martial - 5) * 0.05f + lead * 0.04f + barracks) * TechManager.ArmyMultiplier;
+    }
+
+    // Weapons: if there are enough for everyone, soldiers fight 30% better (partly armed = partly better).
+    float WeaponsBonus(int soldiers)
+    {
+        if (soldiers == 0) return 1f;
+        float armed = Mathf.Clamp01(ResourceBank.Instance.Get(ResourceType.Weapons) / soldiers);
+        return 1f + 0.3f * armed;
     }
 
     public float ArmyStrength()
     {
+        var list = Soldiers();
         float total = 0f;
-        foreach (var v in Soldiers()) total += FighterPower(v.Data);
-        return total * Multiplier();
+        foreach (var v in list) total += FighterPower(v.Data);
+        // Horses: up to one per soldier, each adds a bit of cavalry punch.
+        total += Mathf.Min(ResourceBank.Instance.Get(ResourceType.Horses), list.Count) * 0.8f;
+        return total * Multiplier() * WeaponsBonus(list.Count);
+    }
+
+    // Watchtowers and live bonuses make defending easier.
+    public static float DefenseBonus()
+    {
+        return (1f + BuildingManager.Instance.LevelSum(BuildingType.Watchtower) * 0.1f) * TechManager.DefenseMultiplier;
     }
 
     // If there's no army, ordinary adults defend at 40% power.
     public float DefenseStrength()
     {
         float army = ArmyStrength();
-        if (army > 0f) return army;
+        if (army > 0f) return army * DefenseBonus();
         float militia = 0f;
         foreach (var v in VillagerManager.Instance.All) if (v.IsAdultCommoner && !v.IsAway) militia += FighterPower(v.Data) * 0.4f;
-        return militia;
+        return militia * DefenseBonus();
     }
 
     public void Draft(Villager v)
@@ -207,7 +231,7 @@ public class MilitaryManager : MonoBehaviour
 
             // Caught?
             float intrigue = m.spy.Data.GetSkill(Skill.Intrigue).level;
-            float catchChance = Mathf.Max(0.01f, 0.09f - intrigue * 0.007f);
+            float catchChance = Mathf.Max(0.01f, 0.09f - intrigue * 0.007f - BuildingManager.Instance.LevelSum(BuildingType.SpyHouse) * 0.01f);
             if (Random.value < catchChance)
             {
                 Spies.Remove(m);
@@ -260,14 +284,16 @@ public class MilitaryManager : MonoBehaviour
             foreach (var v in VillagerManager.Instance.All) if (v.IsAdultCommoner && !v.IsAway) b.fighters.Add(v);
         }
 
-        b.ourStrength = b.militia ? DefenseStrength() : ArmyStrength();
+        b.ourStrength = weAttack ? ArmyStrength() : DefenseStrength();
         // Defenders get a small home advantage.
         b.theirStrength = enemy.Strength * (weAttack ? 1.15f : 1f);
         b.ourStart = b.fighters.Count;
         b.theirStart = enemy.soldiers;
 
         CurrentBattle = b;
+        ReignStats.Current.battles++;
         GameClock.Instance.SetSpeed(GameSpeed.Paused); // auto-pause on big events
+        if (SoundManager.Instance != null) SoundManager.Instance.PlayDrums();
         GameEvents.RaiseNotify(weAttack ? "Your army marches on " + enemy.name + "!" : enemy.name + " is attacking your village!", GameEvents.Urgent);
     }
 
@@ -290,8 +316,14 @@ public class MilitaryManager : MonoBehaviour
         b.momentum += (Random.value < p ? swing : -swing) + (p - 0.5f) * 0.006f;
         b.momentum = Mathf.Clamp01(b.momentum);
 
+        if (b.isDuel) b.momentum += (Random.value < p ? swing : -swing); // duels swing harder
+
         if (b.momentum <= 0f || b.momentum >= 1f || b.timer >= BattleSeconds)
-            FinishBattle(b, b.momentum >= 0.5f);
+        {
+            b.momentum = Mathf.Clamp01(b.momentum);
+            if (b.isDuel) FinishDuel(b, b.momentum >= 0.5f);
+            else FinishBattle(b, b.momentum >= 0.5f);
+        }
     }
 
     // How many fighters each side has left, for the live display.
@@ -330,6 +362,7 @@ public class MilitaryManager : MonoBehaviour
 
         var reign = Reign;
         if (reign != null) { if (weWon) reign.battlesWon++; else reign.battlesLost++; }
+        if (weWon) ReignStats.Current.battlesWon++;
 
         string where = b.weAttack ? "at " + k.name : "at your village";
         if (weWon)
@@ -353,7 +386,7 @@ public class MilitaryManager : MonoBehaviour
             if (!b.weAttack)
             {
                 // Raiders take a share of your stores.
-                float food = ResourceBank.Instance.Take(ResourceType.Food, ResourceBank.Instance.Get(ResourceType.Food) * 0.25f);
+                float food = ResourceBank.Instance.TakeFood(ResourceBank.Instance.FoodTotal() * 0.25f, out _);
                 float gold = ResourceBank.Instance.Take(ResourceType.Gold, ResourceBank.Instance.Get(ResourceType.Gold) * 0.3f);
                 float wood = ResourceBank.Instance.Take(ResourceType.Wood, ResourceBank.Instance.Get(ResourceType.Wood) * 0.2f);
                 b.result += "\nThey plundered " + Mathf.RoundToInt(food) + " food, " + Mathf.RoundToInt(gold) + " gold and " + Mathf.RoundToInt(wood) + " wood.";
@@ -369,6 +402,16 @@ public class MilitaryManager : MonoBehaviour
     {
         var b = CurrentBattle;
         if (b == null || !b.finished) return;
+        if (b.isDuel)
+        {
+            CurrentBattle = null;
+            if (b.weWon) KingdomManager.Instance.AnnexByDuel(b.enemy);
+            else GameOverManager.Instance.GameOver("Your king was taken prisoner",
+                "Your champion fell in single combat against " + b.enemy.name + ". As agreed, your king surrenders and is taken prisoner.");
+            if (!GameOverManager.Instance.IsOver)
+                GameClock.Instance.SetSpeed(b.speedBefore == GameSpeed.Paused ? GameSpeed.Normal : b.speedBefore);
+            return;
+        }
         if (b.enemyBroken)
         {
             if (choice == 1) KingdomManager.Instance.Annex(b.enemy);
@@ -379,15 +422,99 @@ public class MilitaryManager : MonoBehaviour
         GameClock.Instance.SetSpeed(b.speedBefore == GameSpeed.Paused ? GameSpeed.Normal : b.speedBefore);
     }
 
+    // ---------- Champion duels ----------
+
+    // Their champion (made up the first time you ask).
+    public static void EnsureChampion(RivalKingdom k)
+    {
+        if (k.championPower > 0f) return;
+        k.championName = VillagerGenerator.RandomFirstName(true) + " the " + (Random.value < 0.5f ? "Strong" : Random.value < 0.5f ? "Grim" : "Bold");
+        k.championPower = Random.Range(4f, 8.5f) + k.ruler.martial * 0.25f;
+    }
+
+    // What your spy thinks their champion is like (may be wrong).
+    public string ChampionIntel(RivalKingdom k)
+    {
+        EnsureChampion(k);
+        var spy = SpyIn(k);
+        if (spy == null || spy.seasons == 0) return "Unknown. A spy in " + k.name + " could find out.";
+        float conf = spy.Confidence;
+        float guess = k.championPower * (1f + (k.roughGuessNoise) * (1f - conf));
+        return "Your spy thinks " + k.championName + " has about " + guess.ToString("0.0") + " power (" + Mathf.RoundToInt(conf * 100f) + "% sure).";
+    }
+
+    public List<Villager> ChampionCandidates()
+    {
+        var list = new List<Villager>(Soldiers());
+        list.Sort((a, b) => FighterPower(b.Data).CompareTo(FighterPower(a.Data)));
+        if (list.Count > 4) list.RemoveRange(4, list.Count - 4);
+        var king = VillagerManager.Instance.King;
+        if (king != null && !list.Contains(king)) list.Add(king);
+        return list;
+    }
+
+    public static float ChampionPower(Villager v)
+    {
+        float p = FighterPower(v.Data);
+        if (ResourceBank.Instance.Get(ResourceType.Weapons) >= 1f) p *= 1.2f;
+        if (ResourceBank.Instance.Get(ResourceType.Horses) >= 1f) p += 0.5f;
+        return p;
+    }
+
+    public void StartDuel(RivalKingdom enemy, Villager champion)
+    {
+        if (BattleRunning || enemy == null || champion == null || !champion.IsAlive) return;
+        EnsureChampion(enemy);
+        // The enemy may swap their champion at the last moment.
+        if (Random.value < 0.2f)
+        {
+            enemy.championName = VillagerGenerator.RandomFirstName(true) + " the Unexpected";
+            enemy.championPower = Random.Range(4f, 9f) + enemy.ruler.martial * 0.25f;
+            GameEvents.RaiseNotify(enemy.name + " swapped their champion at the last moment!", GameEvents.Attention);
+        }
+        var b = new Battle
+        {
+            enemy = enemy, weAttack = true, isDuel = true, champion = champion, speedBefore = GameClock.Instance.Speed,
+            ourStrength = ChampionPower(champion), theirStrength = enemy.championPower,
+            enemyChampion = enemy.championName, enemyChampionPower = enemy.championPower, ourStart = 1, theirStart = 1,
+        };
+        b.fighters.Add(champion);
+        CurrentBattle = b;
+        GameClock.Instance.SetSpeed(GameSpeed.Paused);
+        if (SoundManager.Instance != null) SoundManager.Instance.PlayDrums();
+        GameEvents.RaiseNotify(champion.Data.DisplayName + " faces " + enemy.championName + " in single combat!", GameEvents.Urgent);
+    }
+
+    void FinishDuel(Battle b, bool weWon)
+    {
+        b.finished = true;
+        b.weWon = weWon;
+        var hall = HallOfRecords.Instance;
+        if (weWon)
+        {
+            ReignStats.Current.duelsWon++;
+            b.champion.Data.AddSkillXp(Skill.Combat, 1f);
+            if (hall != null) { hall.AddLifeEvent(b.champion, "won a champion duel against " + b.enemyChampion + " of " + b.enemy.name + "."); hall.AddChronicle(b.champion.Data.DisplayName + " won a duel and with it, " + b.enemy.name + "."); }
+            b.result = "VICTORY! " + b.champion.Data.DisplayName + " defeated " + b.enemyChampion + ".\n" + b.enemy.name + " is yours, and its army joins you (they'll need time to become loyal).";
+        }
+        else
+        {
+            if (hall != null) hall.AddLifeEvent(b.champion, "fell in a champion duel against " + b.enemyChampion + ".");
+            b.result = "DEFEAT. " + b.champion.Data.DisplayName + " fell to " + b.enemyChampion + ".\nYour king must surrender.";
+            if (b.champion != VillagerManager.Instance.King) VillagerManager.Instance.Kill(b.champion, "killed in a duel");
+        }
+    }
+
     // ---------- Events ----------
 
     void OnSeasonChanged(Season s, int year)
     {
-        // Soldiers drill: Combat and a little Leadership.
+        // Soldiers drill: Combat and a little Leadership. A barracks doubles it.
+        float drill = BuildingManager.Instance.CountComplete(BuildingType.Barracks) > 0 ? 2f : 1f;
         foreach (var v in Soldiers())
         {
-            v.Data.AddSkillXp(Skill.Combat, 0.25f);
-            v.Data.AddSkillXp(Skill.Leadership, 0.08f);
+            v.Data.AddSkillXp(Skill.Combat, 0.25f * drill);
+            v.Data.AddSkillXp(Skill.Leadership, 0.08f * drill);
         }
         UpdateSpies();
     }

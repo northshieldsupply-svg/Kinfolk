@@ -21,6 +21,10 @@ public static class GameEvents
     // Buildings
     public static event Action<Building> BuildingPlaced;
     public static event Action<Building> BuildingCompleted;
+    public static event Action<Building> BuildingUpgraded;
+    public static event Action<Building> BuildingDestroyed;   // demolished, burned, quake...
+    public static event Action<Villager> VillagerBorn;         // a baby (also raises VillagerSpawned)
+    public static event Action<Villager> RulerChanged;          // new king or queen on the throne
 
     // Villagers
     public static event Action<Villager> VillagerSpawned;
@@ -28,11 +32,17 @@ public static class GameEvents
 
     // Messages for the player (shown in the alert list on the left)
     public static event Action<string, Color> Notify;
+    // Same message, plus where it happened (so tapping the alert can jump the camera there).
+    public static event Action<string, Color, Vector3?> NotifyAt;
 
     public static void RaiseSeasonChanged(Season s, int year) => SeasonChanged?.Invoke(s, year);
     public static void RaiseYearChanged(int year) => YearChanged?.Invoke(year);
     public static void RaiseBuildingPlaced(Building b) => BuildingPlaced?.Invoke(b);
     public static void RaiseBuildingCompleted(Building b) => BuildingCompleted?.Invoke(b);
+    public static void RaiseBuildingUpgraded(Building b) => BuildingUpgraded?.Invoke(b);
+    public static void RaiseBuildingDestroyed(Building b) => BuildingDestroyed?.Invoke(b);
+    public static void RaiseVillagerBorn(Villager v) => VillagerBorn?.Invoke(v);
+    public static void RaiseRulerChanged(Villager v) => RulerChanged?.Invoke(v);
     public static void RaiseVillagerSpawned(Villager v) => VillagerSpawned?.Invoke(v);
     public static void RaiseVillagerDied(Villager v, string cause) => VillagerDied?.Invoke(v, cause);
 
@@ -41,10 +51,22 @@ public static class GameEvents
     public static readonly Color Attention = new Color(0.95f, 0.8f, 0.2f);
     public static readonly Color News = new Color(0.35f, 0.65f, 0.95f);
 
-    public static void RaiseNotify(string message, Color color)
+    public static void RaiseNotify(string message, Color color) => RaiseNotify(message, color, null);
+
+    public static void RaiseNotify(string message, Color color, Vector3? where)
     {
         Debug.Log("[Kinfolk] " + message);
         Notify?.Invoke(message, color);
+        NotifyAt?.Invoke(message, color, where);
+    }
+
+    // Big moments (coup found, king dies, duel challenge...): message + bell sound,
+    // and the game pauses if "auto-pause on big events" is on in Settings.
+    public static event Action<string> BigEvent;
+    public static void RaiseBigEvent(string message, Vector3? where = null)
+    {
+        RaiseNotify(message, Urgent, where);
+        BigEvent?.Invoke(message);
     }
 
     // Static events survive between Play sessions in the Editor when
@@ -53,7 +75,8 @@ public static class GameEvents
     static void ResetAll()
     {
         SeasonChanged = null; YearChanged = null;
-        BuildingPlaced = null; BuildingCompleted = null;
+        BuildingPlaced = null; BuildingCompleted = null; BuildingUpgraded = null; BuildingDestroyed = null;
+        VillagerBorn = null; RulerChanged = null; NotifyAt = null; BigEvent = null;
         VillagerSpawned = null; VillagerDied = null;
         Notify = null;
     }

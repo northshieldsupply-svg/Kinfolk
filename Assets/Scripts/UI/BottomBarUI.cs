@@ -71,26 +71,42 @@ public class BottomBarUI : MonoBehaviour
         }
     }
 
+    BuildCategory category = BuildCategory.Homes;
+    Vector2 buildScroll;
+
     void DrawBuildMenu(float w, float h)
     {
-        var defs = Game.Settings.buildings;
-        float rowH = 64f;
-        int count = 0;
-        foreach (var d in defs) if (d.buildable) count++;
-
-        float panelW = 420f;
-        float panelH = 50f + count * (rowH + 6f);
+        float panelW = 560f;
+        float panelH = Mathf.Min(470f, h - BarHeight - 70f);
         Rect panel = new Rect(w / 2f - panelW / 2f, h - BarHeight - 12f - panelH, panelW, panelH);
         UIStyle.DrawPanel(panel);
         GUI.Label(new Rect(panel.x + 12f, panel.y + 8f, 300f, 30f), "Build", UIStyle.Title);
 
-        float y = panel.y + 46f;
-        foreach (var def in defs)
+        // Category tabs
+        var cats = (BuildCategory[])System.Enum.GetValues(typeof(BuildCategory));
+        float tw = (panelW - 20f) / cats.Length;
+        for (int i = 0; i < cats.Length; i++)
         {
-            if (!def.buildable) continue;
-            bool affordable = ResourceBank.Instance.CanAfford(def);
+            Rect tr = new Rect(panel.x + 10f + i * tw, panel.y + 42f, tw - 4f, 30f);
+            if (GUI.Button(tr, cats[i].ToString(), cats[i] == category ? UIStyle.ButtonSelected : UIStyle.Button))
+            {
+                category = cats[i];
+                buildScroll = Vector2.zero;
+            }
+        }
 
-            Rect row = new Rect(panel.x + 10f, y, panelW - 20f, rowH);
+        var list = new System.Collections.Generic.List<BuildingDef>();
+        foreach (var d in Game.Settings.buildings) if (d.buildable && d.category == category) list.Add(d);
+
+        float rowH = 62f;
+        Rect view = new Rect(panel.x + 10f, panel.y + 80f, panelW - 20f, panelH - 90f);
+        Rect content = new Rect(0f, 0f, view.width - 20f, list.Count * (rowH + 6f));
+        buildScroll = GUI.BeginScrollView(view, buildScroll, content);
+        float y = 0f;
+        foreach (var def in list)
+        {
+            bool affordable = ResourceBank.Instance.CanAfford(def);
+            Rect row = new Rect(0f, y, content.width, rowH);
             GUI.enabled = affordable;
             if (GUI.Button(row, GUIContent.none, UIStyle.Button))
             {
@@ -98,13 +114,11 @@ public class BottomBarUI : MonoBehaviour
                 BuildingPlacer.Instance.Begin(def);
             }
             GUI.enabled = true;
-
-            string cost = def.costWood + " wood" + (def.costStone > 0 ? ", " + def.costStone + " stone" : "");
             GUI.Label(new Rect(row.x + 10f, row.y + 4f, 200f, 24f), def.displayName, UIStyle.LabelBold);
-            GUI.Label(new Rect(row.x + 200f, row.y + 4f, row.width - 210f, 24f), cost,
-                      affordable ? UIStyle.Label : UIStyle.LabelSmall);
-            GUI.Label(new Rect(row.x + 10f, row.y + 28f, row.width - 20f, 36f), def.description, UIStyle.LabelSmall);
+            GUI.Label(new Rect(row.x + 210f, row.y + 4f, row.width - 220f, 24f), def.CostText(), affordable ? UIStyle.Label : UIStyle.LabelSmall);
+            GUI.Label(new Rect(row.x + 10f, row.y + 27f, row.width - 20f, 36f), def.description, UIStyle.LabelSmall);
             y += rowH + 6f;
         }
+        GUI.EndScrollView();
     }
 }

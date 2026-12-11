@@ -10,9 +10,9 @@ using UnityEngine;
 
 public static class PeopleTab
 {
-    static int sort;     // 0 name, 1 age, 2 job, 3 health, 4 best skill
+    static int sort;     // 0 name, 1 age, 2 job, 3 health, 4 best skill, 5 happiness
     static int filter;   // 0 all, 1 working, 2 idle, 3 soldiers, 4 away, 5 royals
-    static readonly string[] SortNames = { "Name", "Age", "Job", "Health", "Best skill" };
+    static readonly string[] SortNames = { "Name", "Age", "Job", "Health", "Best skill", "Happiness" };
     static readonly string[] FilterNames = { "All", "Working", "Idle", "Soldiers", "Away", "Royals" };
 
     public static void Draw(float width)
@@ -51,6 +51,7 @@ public static class PeopleTab
         GUILayout.Label("Job", UIStyle.LabelBold, GUILayout.Width(170f));
         GUILayout.Label("Health", UIStyle.LabelBold, GUILayout.Width(110f));
         GUILayout.Label("Best skill", UIStyle.LabelBold, GUILayout.Width(170f));
+        GUILayout.Label("Mood", UIStyle.LabelBold, GUILayout.Width(60f));
         GUILayout.EndHorizontal();
 
         foreach (var v in list)
@@ -69,6 +70,10 @@ public static class PeopleTab
             Skill best = BestSkill(d);
             SkillValue sv = d.GetSkill(best);
             GUILayout.Label(best + " " + sv.LevelInt + "/" + sv.potential, UIStyle.LabelSmall, GUILayout.Width(170f));
+            Color oc = GUI.color;
+            GUI.color = HappinessManager.FaceColor(d.happiness);
+            GUILayout.Label(HappinessManager.Face(d.happiness) + " " + Mathf.RoundToInt(d.happiness), UIStyle.LabelSmall, GUILayout.Width(60f));
+            GUI.color = oc;
             GUILayout.EndHorizontal();
         }
         if (list.Count == 0) GUILayout.Label("Nobody here.", UIStyle.LabelSmall);
@@ -94,6 +99,7 @@ public static class PeopleTab
             case 1: return b.Data.age.CompareTo(a.Data.age);
             case 2: return string.Compare(a.JobName, b.JobName, System.StringComparison.Ordinal);
             case 3: return a.Data.health.CompareTo(b.Data.health); // sickest first
+            case 5: return a.Data.happiness.CompareTo(b.Data.happiness); // unhappiest first
             case 4: return b.Data.GetSkill(BestSkill(b.Data)).level.CompareTo(a.Data.GetSkill(BestSkill(a.Data)).level);
             default: return string.Compare(a.Data.FullName, b.Data.FullName, System.StringComparison.Ordinal);
         }

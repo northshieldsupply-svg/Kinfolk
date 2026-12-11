@@ -32,7 +32,7 @@ public static class WorkforceOptimizer
 
         var newJob = new Dictionary<Villager, Building>();
         var slotsLeft = new Dictionary<Building, int>();
-        foreach (var b in buildings) slotsLeft[b] = b.Def.maxWorkers;
+        foreach (var b in buildings) slotsLeft[b] = b.MaxWorkers;
 
         // 2. Hand out jobs round by round.
         var free = new List<Villager>(people);

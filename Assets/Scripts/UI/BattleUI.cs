@@ -45,14 +45,25 @@ public class BattleUI : MonoBehaviour
         Rect panel = new Rect((w - pw) / 2f, (h - ph) / 2f, pw, ph);
         UIStyle.DrawPanel(panel);
 
-        string title = b.weAttack ? "Battle at " + b.enemy.name : b.enemy.name + " attacks!";
+        string title = b.isDuel ? "Champion duel with " + b.enemy.name : b.weAttack ? "Battle at " + b.enemy.name : b.enemy.name + " attacks!";
         GUI.Label(new Rect(panel.x + 20f, panel.y + 12f, pw - 40f, 32f), title, UIStyle.Title);
 
         string ours = b.militia ? "Your villagers (militia)" : "Your army";
-        GUI.Label(new Rect(panel.x + 20f, panel.y + 56f, pw / 2f - 30f, 26f), ours + ": " + mm.OurRemaining(b) + " / " + b.ourStart, UIStyle.LabelBold);
         var rightStyle = new GUIStyle(UIStyle.LabelBold) { alignment = TextAnchor.UpperRight };
-        GUI.Label(new Rect(panel.x + pw / 2f + 10f, panel.y + 56f, pw / 2f - 30f, 26f),
-                  b.enemy.name + ": " + mm.TheirRemaining(b) + " / " + b.theirStart, rightStyle);
+        if (b.isDuel)
+        {
+            // Agreed: once the duel starts, both champions' real strength is revealed.
+            GUI.Label(new Rect(panel.x + 20f, panel.y + 56f, pw / 2f - 30f, 26f),
+                      b.champion.Data.DisplayName + " (power " + b.ourStrength.ToString("0.0") + ")", UIStyle.LabelBold);
+            GUI.Label(new Rect(panel.x + pw / 2f + 10f, panel.y + 56f, pw / 2f - 30f, 26f),
+                      b.enemyChampion + " (power " + b.theirStrength.ToString("0.0") + ")", rightStyle);
+        }
+        else
+        {
+            GUI.Label(new Rect(panel.x + 20f, panel.y + 56f, pw / 2f - 30f, 26f), ours + ": " + mm.OurRemaining(b) + " / " + b.ourStart, UIStyle.LabelBold);
+            GUI.Label(new Rect(panel.x + pw / 2f + 10f, panel.y + 56f, pw / 2f - 30f, 26f),
+                      b.enemy.name + ": " + mm.TheirRemaining(b) + " / " + b.theirStart, rightStyle);
+        }
 
         // ---- Momentum bar (tug of war) ----
         Rect bar = new Rect(panel.x + 20f, panel.y + 92f, pw - 40f, 34f);
@@ -83,7 +94,7 @@ public class BattleUI : MonoBehaviour
         // ---- Result ----
         GUI.Label(new Rect(panel.x + 20f, panel.y + 140f, pw - 40f, 110f), b.result, UIStyle.Label);
 
-        if (b.enemyBroken)
+        if (b.enemyBroken && !b.isDuel)
         {
             if (GUI.Button(new Rect(panel.x + 20f, panel.y + ph - 62f, pw / 2f - 30f, 46f), "Conquer them (people join you)", UIStyle.Button))
                 mm.CloseBattle(1);

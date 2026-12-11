@@ -27,6 +27,7 @@ public class BuildingPlacer : MonoBehaviour
     static readonly Plane Ground = new Plane(Vector3.up, Vector3.zero);
 
     void Awake() => Instance = this;
+    void OnDestroy() => Cancel();
 
     public void Begin(BuildingDef def)
     {
@@ -129,7 +130,7 @@ public class BuildingPlacer : MonoBehaviour
         Rect panel = new Rect(w / 2f - 230f, h - 96f, 460f, 86f);
         UIStyle.DrawPanel(panel);
 
-        string cost = current.costWood + " wood" + (current.costStone > 0 ? ", " + current.costStone + " stone" : "");
+        string cost = current.CostText();
         GUI.Label(new Rect(panel.x + 12f, panel.y + 6f, 436f, 24f),
                   "Placing " + current.displayName + " (" + cost + "). Tap the map to choose a spot.", UIStyle.LabelSmall);
 

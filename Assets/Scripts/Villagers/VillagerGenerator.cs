@@ -67,7 +67,8 @@ public static class VillagerGenerator
 
         d.loyalty = 10;
         d.yearsKnown = 99; // you know your own family
-        if (isMale)
+        d.deathAge = Random.Range(55, 81); // agreed: kings die at a hidden age between 55 and 80
+        // Agreed design: queens (and the king) have their own ruler stats.
         {
             d.ruler = new RulerStats
             {
@@ -98,7 +99,6 @@ public static class VillagerGenerator
     {
         var d = CreateRoyal(Random.value < 0.5f, surname);
         d.royalTitle = d.isMale ? "Lord" : "Lady";
-        d.ruler = null;
         d.loyalty = Random.Range(4, 9);
         d.yearsKnown = 0;
         d.origin = kingdomName;
@@ -118,7 +118,89 @@ public static class VillagerGenerator
             health = 100f,
         };
         d.traits = PickTraits();
+        // Hidden lifespan. Early on people don't live long; healers add years later.
+        d.deathAge = Random.Range(45, 76);
         return d;
+    }
+
+    // A baby: skills, attributes, traits and looks come from the parents.
+    public static VillagerData CreateChild(VillagerData father, VillagerData mother)
+    {
+        var d = NewBase(Random.value < 0.5f);
+        d.surname = father.surname;   // surnames pass down the male line
+        d.age = 0;
+        d.fatherId = father.id;
+        d.motherId = mother.id;
+        d.origin = "";
+
+        for (int i = 0; i < d.skills.Length; i++)
+        {
+            int avg = Mathf.RoundToInt((father.skills[i].potential + mother.skills[i].potential) / 2f);
+            int potential = Mathf.Clamp(avg + Random.Range(-2, 3), 1, 10);
+            d.skills[i] = new SkillValue { level = 1f, potential = potential };
+        }
+        for (int i = 0; i < d.attributes.Length; i++)
+        {
+            int avg = Mathf.RoundToInt((father.attributes[i] + mother.attributes[i]) / 2f);
+            d.attributes[i] = Mathf.Clamp(avg + Random.Range(-1, 2), 1, 10);
+        }
+        // Each trait: half the time from a parent, otherwise new.
+        var fresh = PickTraits();
+        for (int i = 0; i < 3; i++)
+        {
+            if (Random.value < 0.5f)
+            {
+                var parent = Random.value < 0.5f ? father : mother;
+                string t = parent.traits[Random.Range(0, parent.traits.Length)];
+                if (System.Array.IndexOf(d.traits, t) < 0 && !HasOpposite(d.traits, t)) { d.traits[i] = t; continue; }
+            }
+            d.traits[i] = fresh[i];
+        }
+        d.loyalty = Mathf.Clamp(Mathf.RoundToInt((father.loyalty + mother.loyalty) / 2f) + Random.Range(-1, 2), 1, 10);
+        d.fertility = Mathf.Clamp(Mathf.RoundToInt((father.fertility + mother.fertility) / 2f) + Random.Range(-2, 3), 1, 10);
+
+        // Royal children: ruler stats from king + queen.
+        if (father.ruler != null && mother.ruler != null)
+        {
+            d.ruler = new RulerStats
+            {
+                leadership = MixStat(father.ruler.leadership, mother.ruler.leadership),
+                diplomacy = MixStat(father.ruler.diplomacy, mother.ruler.diplomacy),
+                stewardship = MixStat(father.ruler.stewardship, mother.ruler.stewardship),
+                martial = MixStat(father.ruler.martial, mother.ruler.martial),
+                intrigue = MixStat(father.ruler.intrigue, mother.ruler.intrigue),
+                health = MixStat(father.ruler.health, mother.ruler.health),
+            };
+        }
+        return d;
+    }
+
+    static int MixStat(int a, int b) => Mathf.Clamp(Mathf.RoundToInt((a + b) / 2f) + Random.Range(-2, 3), 1, 10);
+
+    static bool HasOpposite(string[] traits, string t)
+    {
+        for (int p = 0; p < TraitPairs.GetLength(0); p++)
+        {
+            string other = TraitPairs[p, 0] == t ? TraitPairs[p, 1] : TraitPairs[p, 1] == t ? TraitPairs[p, 0] : null;
+            if (other != null && System.Array.IndexOf(traits, other) >= 0) return true;
+        }
+        return false;
+    }
+
+    // Ruler stats for someone who becomes a ruler without having any (from their attributes).
+    public static RulerStats StatsFromAttributes(VillagerData d)
+    {
+        int cha = d.GetAttribute(AttributeType.Charisma), intel = d.GetAttribute(AttributeType.Intelligence);
+        int str = d.GetAttribute(AttributeType.Strength), com = d.GetAttribute(AttributeType.Composure);
+        return new RulerStats
+        {
+            leadership = Mathf.Clamp((cha + com) / 2, 1, 10),
+            diplomacy = Mathf.Clamp((cha + intel) / 2, 1, 10),
+            stewardship = Mathf.Clamp(intel, 1, 10),
+            martial = Mathf.Clamp((str + com) / 2, 1, 10),
+            intrigue = Mathf.Clamp((intel + com) / 2, 1, 10),
+            health = Mathf.Clamp(str, 1, 10),
+        };
     }
 
     public static string[] PickTraits()

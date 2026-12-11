@@ -11,8 +11,29 @@ public class VillagerManager : MonoBehaviour
     public static VillagerManager Instance { get; private set; }
 
     public readonly List<Villager> All = new List<Villager>();
+    // The ruler (a king, or a queen who rules in her own right) and their spouse.
     public Villager King { get; private set; }
-    public Villager Queen { get; private set; }
+    public Villager Queen
+    {
+        get
+        {
+            if (King == null || King.Data.spouseId == 0) return null;
+            return FindById(King.Data.spouseId);
+        }
+    }
+
+    readonly Dictionary<int, Villager> byId = new Dictionary<int, Villager>();
+
+    public Villager FindById(int id) => id != 0 && byId.TryGetValue(id, out var v) ? v : null;
+
+    public void SetRuler(Villager v)
+    {
+        King = v;
+        if (v != null) GameEvents.RaiseRulerChanged(v);
+    }
+
+    // Used by loading a saved game: set the ruler without announcing it.
+    public void RestoreRuler(Villager v) => King = v;
 
     public int Population => All.Count;
 
@@ -34,7 +55,11 @@ public class VillagerManager : MonoBehaviour
     {
         string dynasty = VillagerGenerator.RandomSurname();
         King = Spawn(VillagerGenerator.CreateRoyal(true, dynasty), around + new Vector3(-1f, 0f, -1f));
-        Queen = Spawn(VillagerGenerator.CreateRoyal(false, dynasty), around + new Vector3(1f, 0f, -1f));
+        var queen = Spawn(VillagerGenerator.CreateRoyal(false, VillagerGenerator.RandomSurname()), around + new Vector3(1f, 0f, -1f));
+        King.Data.spouseId = queen.Data.id;
+        queen.Data.spouseId = King.Data.id;
+
+        // Some of the starting commoners are already married couples.
 
         // Commoners come in a few families that share a surname.
         string family = VillagerGenerator.RandomSurname();
@@ -44,6 +69,7 @@ public class VillagerManager : MonoBehaviour
             Vector2 o = Random.insideUnitCircle * 5f;
             Spawn(VillagerGenerator.CreateCommoner(family), around + new Vector3(o.x, 0f, o.y - 3f));
         }
+        if (FamilyManager.Instance != null) FamilyManager.Instance.MatchCouples(1f);
 
         AssignHomes();
     }
@@ -56,8 +82,11 @@ public class VillagerManager : MonoBehaviour
         go.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
 
         Villager v = go.AddComponent<Villager>();
+        if (data.bornYear == 0 && GameClock.Instance != null) data.bornYear = GameClock.Instance.Year - data.age;
+        VillagerData.NextId = Mathf.Max(VillagerData.NextId, data.id + 1);
         v.Init(data);
         All.Add(v);
+        byId[data.id] = v;
         GameEvents.RaiseVillagerSpawned(v);
         return v;
     }
@@ -66,7 +95,12 @@ public class VillagerManager : MonoBehaviour
     {
         if (v == null || !v.IsAlive) return;
         All.Remove(v);
-        GameEvents.RaiseNotify(v.Data.DisplayName + " has died (" + cause + ").", GameEvents.Urgent);
+        byId.Remove(v.Data.id);
+        // Widows and widowers can marry again.
+        var spouse = FindById(v.Data.spouseId);
+        if (spouse != null) spouse.Data.spouseId = 0;
+        bool important = v.Data.IsRoyal || v.Data.isCouncillor;
+        GameEvents.RaiseNotify(v.Data.DisplayName + " has died (" + cause + ").", important ? GameEvents.Urgent : GameEvents.Attention, v.transform.position);
         GameEvents.RaiseVillagerDied(v, cause); // the Hall of Records will listen to this later
         v.Die();
         AssignHomes();
@@ -119,9 +153,9 @@ public class VillagerManager : MonoBehaviour
 
     void OnBuildingCompleted(Building b)
     {
-        if (b.Def.housing > 0) AssignHomes();
-        if (!b.Def.isRoyalSeat)
-            GameEvents.RaiseNotify(b.Def.displayName + " is finished.", GameEvents.News);
+        if (b.Housing > 0) AssignHomes();
+        if (!b.Def.isRoyalSeat && b.Def.type != BuildingType.Road)
+            GameEvents.RaiseNotify(b.DisplayName + " is finished.", GameEvents.News, b.Center);
     }
 
     void OnYearChanged(int year)
@@ -131,6 +165,6 @@ public class VillagerManager : MonoBehaviour
             v.Data.age++;
             v.Data.yearsKnown++;
         }
-        // Old age, births and marriages come later (families milestone).
+        // Old age, births and marriages: see FamilyManager.
     }
 }

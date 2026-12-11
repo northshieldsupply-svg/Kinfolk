@@ -43,6 +43,16 @@ public class RivalKingdom
     public float intelConfidence;        // 0..1
     public float roughGuessNoise;        // fixed error in your rough guess without spies
 
+    [Header("Champion (for duels)")]
+    public string championName = "";
+    public float championPower;
+
+    [Header("On the map")]
+    public bool discovered;
+    public Vector3 villagePosition;
+    public float borderRadius = 8f;
+    public string[] knownTechs = new string[0];
+
     public bool IsIndependent => fate == KingdomFate.Independent;
     public bool IsYours => fate == KingdomFate.United || fate == KingdomFate.Conquered;
 

@@ -31,7 +31,8 @@ public class LifeRecord
     public string lastJob = "";
     public string bestSkill = "";
     public string[] traits;
-    public readonly List<string> events = new List<string>();
+    public int fatherId, motherId;
+    public List<string> events = new List<string>();
 
     public bool IsAlive => diedYear < 0;
     public bool IsNotable => !string.IsNullOrEmpty(title) || events.Count > 0;
@@ -49,7 +50,7 @@ public class ReignRecord
     public int soldiersDrafted, battlesWon, battlesLost;
     public int kingdomsUnited, kingdomsConquered, vassalsMade;
     public int treatiesSigned, marriagesArranged, giftsGiven;
-    public int buildingsCompleted, peopleLost;
+    public int buildingsCompleted, peopleLost, riots, disasters;
     public float foodAtStart, goldAtStart, foodGathered, goldGathered;
 
     // ---- Epithets (rules-based, no AI) ----
@@ -66,7 +67,8 @@ public class ReignRecord
             { "the Builder", buildingsCompleted * 3f },
             { "the Bountiful", foodGathered / 60f },
             { "the Rich", goldGathered / 40f },
-            { "the Unlucky", battlesLost * 12f + peopleLost * 2f },
+            { "the Unlucky", battlesLost * 12f + peopleLost * 2f + disasters * 6f },
+            { "the Cruel", riots * 15f },
         };
 
         string best = "the Unremarkable", second = "";
@@ -109,6 +111,7 @@ public class HallOfRecords : MonoBehaviour
         GameEvents.VillagerDied += OnDied;
         GameEvents.BuildingCompleted += OnBuildingCompleted;
         GameEvents.SeasonChanged += OnSeasonChanged;
+        GameEvents.RulerChanged += OnRulerChanged;
     }
 
     void OnDestroy()
@@ -117,7 +120,35 @@ public class HallOfRecords : MonoBehaviour
         GameEvents.VillagerDied -= OnDied;
         GameEvents.BuildingCompleted -= OnBuildingCompleted;
         GameEvents.SeasonChanged -= OnSeasonChanged;
+        GameEvents.RulerChanged -= OnRulerChanged;
     }
+
+    // A new ruler: close the old reign and open a new one.
+    void OnRulerChanged(Villager ruler)
+    {
+        if (CurrentReign != null && CurrentReign.endYear < 0) CurrentReign.endYear = Year;
+        var d = ruler.Data;
+        Reigns.Add(new ReignRecord
+        {
+            kingName = d.royalTitle + " " + d.firstName + " " + d.surname,
+            startYear = Year,
+            foodAtStart = ResourceBank.Instance.TotalGathered(ResourceType.Food),
+            goldAtStart = ResourceBank.Instance.TotalGathered(ResourceType.Gold),
+        });
+        AddChronicle(d.royalTitle + " " + d.firstName + " " + d.surname + " was crowned.");
+        AddLifeEvent(ruler, "was crowned " + (d.isMale ? "King" : "Queen") + ".");
+    }
+
+    // ---------- Saving ----------
+    public void Restore(List<LifeRecord> people, List<ReignRecord> reigns, List<string> chronicle)
+    {
+        People.Clear(); Reigns.Clear(); Chronicle.Clear(); byId.Clear();
+        if (people != null) foreach (var r in people) { if (r.events == null) r.events = new List<string>(); People.Add(r); byId[r.villagerId] = r; }
+        if (reigns != null) Reigns.AddRange(reigns);
+        if (chronicle != null) Chronicle.AddRange(chronicle);
+    }
+
+    public bool Loading;   // while loading, spawned villagers keep their old records
 
     int Year => GameClock.Instance != null ? GameClock.Instance.Year : 1;
     string Date => GameClock.Instance != null ? GameClock.Instance.DateText : "Year 1";
@@ -128,6 +159,7 @@ public class HallOfRecords : MonoBehaviour
     }
 
     public LifeRecord GetRecord(Villager v) => v != null && byId.TryGetValue(v.Data.id, out var r) ? r : null;
+    public LifeRecord GetRecordById(int id) => id != 0 && byId.TryGetValue(id, out var r) ? r : null;
 
     // Adds a line to someone's life story (makes them "notable").
     public void AddLifeEvent(Villager v, string text)
@@ -140,6 +172,7 @@ public class HallOfRecords : MonoBehaviour
 
     void OnSpawned(Villager v)
     {
+        if (Loading) return;
         VillagerData d = v.Data;
         var r = new LifeRecord
         {
@@ -151,6 +184,8 @@ public class HallOfRecords : MonoBehaviour
             origin = d.origin,
             bornYear = Year - d.age,
             traits = (string[])d.traits.Clone(),
+            fatherId = d.fatherId,
+            motherId = d.motherId,
         };
         People.Add(r);
         byId[d.id] = r;

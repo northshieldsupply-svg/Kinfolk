@@ -53,7 +53,8 @@ public class Villager : MonoBehaviour
     public string AwayReason { get; private set; } = "";
 
     public bool IsAdultCommoner => IsAlive && !Data.IsRoyal && Data.age >= 14;
-    public bool CanWork => IsAdultCommoner && !IsSoldier && !IsAway;
+    public bool CanWork => IsAdultCommoner && !IsSoldier && !IsAway && !Data.isCouncillor;
+    public bool IsScouting => Brain != null && Brain.IsScouting;
 
     public void AssignTo(Building building)
     {
@@ -78,7 +79,12 @@ public class Villager : MonoBehaviour
             if (IsAway) return AwayReason;
             if (IsSoldier) return "Soldier";
             if (Workplace != null) return Workplace.Def.displayName;
-            if (Data.IsRoyal) return Data.ruler != null ? "Ruling" : "Royal court";
+            if (Data.isCouncillor) return "Councillor";
+            if (Data.IsRoyal)
+            {
+                if (VillagerManager.Instance != null && VillagerManager.Instance.King == this) return "Ruling";
+                return Data.age < 14 ? "Royal child" : "Royal court";
+            }
             return Data.age < 14 ? "Child" : "Unemployed";
         }
     }

@@ -1,4 +1,4 @@
-# Kinfolk: milestone 2, "a kingdom among kingdoms"
+# Kinfolk: milestone 3, "the long reign"
 
 A small village you can actually run: build, assign workers, gather, store food, and survive the winter.
 
@@ -26,7 +26,24 @@ A small village you can actually run: build, assign workers, gather, store food,
 - **Records:** the Hall of Records. A chronicle of big moments, each king's reign record and the epithet it earned ("the Peacemaker", "the Conqueror", rare combos like "the Unifier"), family names alive and gone, and a short life story for everyone who ever lived.
 - **Gold** is now in the top bar. The Chieftain's Hut makes some every season; trade pacts and vassals add more. Gold is for diplomacy and spies, never construction.
 
-Not yet: births, children and heirs (so no succession yet), champion duels, coups, council elections, revolts in merged lands, and rival kingdoms shown on the map.
+## New in milestone 3: the long reign
+
+- **Families and succession:** couples marry, babies are born (not in winter), children grow up at 14 and inherit stats from both parents. Everyone has a hidden death age (royals 55-80). When the ruler dies the castle bell tolls and you pick the heir. Skipping the eldest angers people and the passed-over sibling may plot. No heir means the bloodline ends: game over.
+- **Council and coups:** upgrade the Chieftain's Hut to a Longhouse for 3 council seats (more at higher levels). Elections every 5 years with win chances; feasts and bribes help, bribes can cause a scandal. Councillors and royals can plot coups; a Spy House and high Intrigue uncover them (Kingdom tab > Plots: arrest or appease).
+- **Champion duels:** Military > Wars > Duel. Pick a champion (top soldiers or the king). Spies give a rough guess of their champion; they may swap. Win and the kingdom and its army are yours. Lose and the game is over.
+- **Happiness:** 0-100 per person with reasons (food variety, housing, warmth, temple, tavern ale, luxuries, wars, grief, scandals). Unhappy people work slower; very unhappy towns riot. Royal feasts help.
+- **Disasters:** plague, earthquake, fire, blizzard, flood, drought (from year 3).
+- **30 buildings with levels 1-5:** food chains (wheat > flour > bread, meat + salt > salted meat, barley > ale), mine, smithy, armory, weaver, salt works, herbalist, healer, temple, tavern, market, stable, barracks, spy house, school, watchtower, well, roads. Upgrade from a building's panel. The royal seat grows Chieftain's Hut > Longhouse > Great Hall > Keep > Castle.
+- **Resources:** 21 kinds; the top bar shows the main ones and **More** opens the rest. Food spoils (granaries and salt slow it). Winter burns firewood and needs clothing.
+- **Techs and live bonuses:** 16 permanent techs found by doing things or learned from partners, plus live bonuses that only last while their condition holds (Kingdom > Knowledge).
+- **The world map:** rival villages with borders and clan colours, fog of war, scouts (Military > Scouts), walking envoys and merchant carts. Only kingdoms you've found show in Diplomacy.
+- **Trade:** buy and sell at the Market; how much per season depends on market level, horses and pacts.
+- **Weather and sound:** rain, snow, storms and mood lighting; a generated bell, drums, wind and birds.
+- **Screens:** tap alerts to jump the camera, alert log, minimap (tap to jump), big-event popups that auto-pause, settings menu (mute alert types, auto-pause, volume), a guided tutorial.
+- **Save/load:** Menu > Save, autosave every spring, load from the menu or after a game over.
+- **Win and lose:** unite the world before the asteroid in year 600. Lose if everyone dies, the bloodline ends, the king falls in battle or loses a duel. Achievements (kept across games) and an epithet board in Records.
+
+Not yet: revolts in merged lands, pathfinding, builders, real 3D art and phone UI.
 
 ## Controls
 
@@ -91,7 +108,6 @@ Each folder is a system, and each file does one thing. Everything is created by 
 - The UI uses Unity's quick built-in "OnGUI" system so it needs no setup. It's for testing, and the real phone UI comes later.
 - Buildings finish on their own after a few seconds. There are no builders yet.
 - Villagers walk in straight lines, even through buildings. Pathfinding (NavMesh) comes later.
-- There's no saving, no births or aging deaths, no happiness and no gold yet.
 
 ## If something goes wrong
 

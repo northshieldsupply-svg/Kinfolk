@@ -52,6 +52,7 @@ public class TabWindowUI : MonoBehaviour
     {
         if (Open == tab) { Close(); return; }
         Open = tab;
+        if (tab == GameTab.People) TutorialUI.PeopleTabOpened = true;
         scroll = Vector2.zero;
         SelectionManager.Instance.ClearSelection();
         if (BottomBarUI.Instance != null) BottomBarUI.Instance.BuildMenuOpen = false;
