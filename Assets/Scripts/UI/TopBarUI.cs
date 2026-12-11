@@ -25,19 +25,20 @@ public class TopBarUI : MonoBehaviour
         // ---- Clan name ----
         var king = VillagerManager.Instance.King;
         string clan = king != null ? "Clan " + king.Data.surname : "Kinfolk";
-        GUI.Label(new Rect(12f, 10f, 200f, 30f), clan, UIStyle.LabelBold);
+        GUI.Label(new Rect(12f, 10f, 156f, 30f), clan, UIStyle.LabelBold);
 
         // ---- Resources ----
         var bank = ResourceBank.Instance;
-        float x = 200f;
+        float x = 170f;
         x = DrawFood(x);
         x = DrawValue(x, "Wood", bank.GetDisplay(ResourceType.Wood).ToString());
         x = DrawValue(x, "Stone", bank.GetDisplay(ResourceType.Stone).ToString());
+        x = DrawValue(x, "Gold", bank.GetDisplay(ResourceType.Gold).ToString(), 100f);
 
         string pop = VillagerManager.Instance.Population.ToString();
         int homeless = VillagerManager.Instance.HomelessCount;
-        if (homeless > 0) pop += "  (" + homeless + " homeless)";
-        DrawValue(x, "People", pop, 230f);
+        if (homeless > 0) pop += " (" + homeless + " homeless)";
+        DrawValue(x, "People", pop, 190f);
 
         // ---- Date + season bar ----
         var clock = GameClock.Instance;

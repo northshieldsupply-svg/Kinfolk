@@ -3,9 +3,9 @@
 // The bar across the bottom (agreed layout):
 //   Kingdom | People | [ BUILD ] | Diplomacy | Military | Records
 //
-// Only BUILD works so far. It opens the build menu: a list of buildings
-// with their cost. Picking one starts placement (see BuildingPlacer.cs).
-// The other tabs are placeholders for later milestones.
+// BUILD opens the build menu: a list of buildings with their cost.
+// Picking one starts placement (see BuildingPlacer.cs).
+// The other tabs open the big window (see TabWindowUI.cs).
 // ------------------------------------------------------------
 using UnityEngine;
 
@@ -16,8 +16,6 @@ public class BottomBarUI : MonoBehaviour
     public bool BuildMenuOpen { get; set; }
     public const float BarHeight = 56f;
 
-    string comingSoonText = "";
-    float comingSoonUntil;
 
     void Awake() => Instance = this;
 
@@ -39,39 +37,37 @@ public class BottomBarUI : MonoBehaviour
         float y = h - BarHeight + 7f;
 
         // Left side
-        Tab(new Rect(cx - buildWidth / 2f - tabWidth * 2f - 10f, y, tabWidth, 42f), "Kingdom");
-        Tab(new Rect(cx - buildWidth / 2f - tabWidth - 5f, y, tabWidth, 42f), "People");
+        Tab(new Rect(cx - buildWidth / 2f - tabWidth * 2f - 10f, y, tabWidth, 42f), GameTab.Kingdom);
+        Tab(new Rect(cx - buildWidth / 2f - tabWidth - 5f, y, tabWidth, 42f), GameTab.People);
 
         // Centre: Build (bigger)
         if (GUI.Button(new Rect(cx - buildWidth / 2f, y - 10f, buildWidth, 52f), "BUILD",
                        BuildMenuOpen ? UIStyle.ButtonSelected : UIStyle.ButtonBig))
         {
             BuildMenuOpen = !BuildMenuOpen;
-            if (BuildMenuOpen) SelectionManager.Instance.ClearSelection();
+            if (BuildMenuOpen)
+            {
+                SelectionManager.Instance.ClearSelection();
+                if (TabWindowUI.Instance != null) TabWindowUI.Instance.Close();
+            }
         }
         UIBlocker.Block(new Rect(cx - buildWidth / 2f, y - 10f, buildWidth, 52f));
 
         // Right side
-        Tab(new Rect(cx + buildWidth / 2f + 5f, y, tabWidth, 42f), "Diplomacy");
-        Tab(new Rect(cx + buildWidth / 2f + tabWidth + 10f, y, tabWidth, 42f), "Military");
-        Tab(new Rect(cx + buildWidth / 2f + tabWidth * 2f + 15f, y, tabWidth, 42f), "Records");
+        Tab(new Rect(cx + buildWidth / 2f + 5f, y, tabWidth, 42f), GameTab.Diplomacy);
+        Tab(new Rect(cx + buildWidth / 2f + tabWidth + 10f, y, tabWidth, 42f), GameTab.Military);
+        Tab(new Rect(cx + buildWidth / 2f + tabWidth * 2f + 15f, y, tabWidth, 42f), GameTab.Records);
 
         if (BuildMenuOpen) DrawBuildMenu(w, h);
 
-        if (Time.unscaledTime < comingSoonUntil)
-        {
-            Rect r = new Rect(cx - 150f, h - BarHeight - 50f, 300f, 36f);
-            UIStyle.DrawPanel(r);
-            GUI.Label(new Rect(r.x + 10f, r.y + 7f, r.width - 20f, 24f), comingSoonText, UIStyle.Label);
-        }
     }
 
-    void Tab(Rect r, string label)
+    void Tab(Rect r, GameTab tab)
     {
-        if (GUI.Button(r, label, UIStyle.Button))
+        bool open = TabWindowUI.Instance != null && TabWindowUI.Instance.Open == tab;
+        if (GUI.Button(r, tab.ToString(), open ? UIStyle.ButtonSelected : UIStyle.Button))
         {
-            comingSoonText = label + " is coming in a later version.";
-            comingSoonUntil = Time.unscaledTime + 2f;
+            if (TabWindowUI.Instance != null) TabWindowUI.Instance.Toggle(tab);
         }
     }
 

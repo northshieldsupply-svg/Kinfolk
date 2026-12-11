@@ -1,4 +1,4 @@
-# Kinfolk: milestone 1, "playable village"
+# Kinfolk: milestone 2, "a kingdom among kingdoms"
 
 A small village you can actually run: build, assign workers, gather, store food, and survive the winter.
 
@@ -16,6 +16,17 @@ A small village you can actually run: build, assign workers, gather, store food,
 - **Food and winter:** everyone eats at the end of each season, and 1.5x more in winter. Farms stop in winter. Not enough food means people lose health. Homeless villagers lose health at the end of winter. At 0 health they die.
 - **Nature matters:** a Woodcutter needs trees nearby and a Quarry needs rocks. The building's panel tells you if it's slowed down.
 - **Alerts:** messages on the left. Red is urgent, yellow needs attention, blue is news. Tap one to dismiss it.
+
+## New in milestone 2: the bottom bar tabs
+
+- **Kingdom:** the royal family and the king's six ruler stats, gold income, army strength, how many kingdoms you rule, and the asteroid countdown (year 600).
+- **People:** everyone in one list. Sort by name, age, job, health or best skill; filter to idle people, soldiers, spies or royals; tap a name to jump to them. **Optimize Workforce** gives every job to the best person for it (farms first).
+- **Diplomacy:** 10 rival kingdoms, each with a clan colour, a king with hidden traits, and an opinion of you. Send envoys (they also learn the king's traits), give gold or food, sign a trade pact (+gold every season), form an alliance, arrange a royal marriage (a noble joins your court), then **unite your kingdoms** so their people join yours. War is the last resort: it angers everyone and feeds the hidden collusion meter.
+- **Military:** draft villagers as soldiers (they carry spears and stop working), see your commander and army strength, attack kingdoms you're at war with. Battles pause the game and play out with a tug-of-war **momentum bar**. Destroy an enemy's army to conquer them (their people join you) or make them a vassal (they pay gold). Send **spies** to read enemy strength, learn ruler traits, and estimate the **collusion meter**. Spies can get caught.
+- **Records:** the Hall of Records. A chronicle of big moments, each king's reign record and the epithet it earned ("the Peacemaker", "the Conqueror", rare combos like "the Unifier"), family names alive and gone, and a short life story for everyone who ever lived.
+- **Gold** is now in the top bar. The Chieftain's Hut makes some every season; trade pacts and vassals add more. Gold is for diplomacy and spies, never construction.
+
+Not yet: births, children and heirs (so no succession yet), champion duels, coups, council elections, revolts in merged lands, and rival kingdoms shown on the map.
 
 ## Controls
 

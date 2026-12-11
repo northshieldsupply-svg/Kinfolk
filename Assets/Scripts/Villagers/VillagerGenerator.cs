@@ -80,6 +80,31 @@ public static class VillagerGenerator
 
     public static string RandomSurname() => Surnames[Random.Range(0, Surnames.Length)];
 
+    public static string RandomFirstName(bool isMale) =>
+        isMale ? MaleNames[Random.Range(0, MaleNames.Length)] : FemaleNames[Random.Range(0, FemaleNames.Length)];
+
+    // Someone from another kingdom who joins yours (marriage, union or conquest).
+    // They keep their own family name, so the Hall of Records can show the lines merging.
+    public static VillagerData CreateNewcomer(string surname, bool conquered)
+    {
+        var d = CreateCommoner(surname);
+        d.loyalty = conquered ? Random.Range(1, 5) : Random.Range(3, 8);
+        d.yearsKnown = 0;
+        return d;
+    }
+
+    // A noble from another kingdom's royal house, arriving through a royal marriage.
+    public static VillagerData CreateForeignNoble(string surname, string kingdomName)
+    {
+        var d = CreateRoyal(Random.value < 0.5f, surname);
+        d.royalTitle = d.isMale ? "Lord" : "Lady";
+        d.ruler = null;
+        d.loyalty = Random.Range(4, 9);
+        d.yearsKnown = 0;
+        d.origin = kingdomName;
+        return d;
+    }
+
     static VillagerData NewBase(bool isMale)
     {
         var d = new VillagerData
@@ -96,7 +121,7 @@ public static class VillagerGenerator
         return d;
     }
 
-    static string[] PickTraits()
+    public static string[] PickTraits()
     {
         int pairCount = TraitPairs.GetLength(0);
         // Pick 3 different pairs, then one side of each.

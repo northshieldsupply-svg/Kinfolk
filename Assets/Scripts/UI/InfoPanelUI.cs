@@ -84,7 +84,8 @@ public class InfoPanelUI : MonoBehaviour
         if (def.isRoyalSeat)
         {
             GUILayout.Label("Storehouse: villagers bring wood, stone and food here.", UIStyle.LabelSmall);
-            GUILayout.Label("Hall of Records and the council will live here later.", UIStyle.LabelSmall);
+            GUILayout.Label("The Hall of Records is kept here: open the Records tab at the bottom.", UIStyle.LabelSmall);
+            GUILayout.Label("Makes " + Game.Settings.goldPerSeason + " gold every season. The council will meet here later.", UIStyle.LabelSmall);
         }
 
         if (def.housing > 0)
@@ -178,6 +179,10 @@ public class InfoPanelUI : MonoBehaviour
             SelectionManager.Instance.Select(v.Workplace);
         if (v.Workplace != null && GUILayout.Button("Quit job", UIStyle.Button)) v.Unassign();
         GUILayout.EndHorizontal();
+        if (v.IsSoldier)
+            GUILayout.Label("Soldier. Fighting power " + MilitaryManager.FighterPower(d).ToString("0.0") + ". Release them in the Military tab.", UIStyle.LabelSmall);
+        if (!string.IsNullOrEmpty(d.origin))
+            GUILayout.Label("Came from " + d.origin + ".", UIStyle.LabelSmall);
         if (GUILayout.Button(followVillager ? "Stop following" : "Follow with camera",
                              followVillager ? UIStyle.ButtonSelected : UIStyle.Button))
             followVillager = !followVillager;

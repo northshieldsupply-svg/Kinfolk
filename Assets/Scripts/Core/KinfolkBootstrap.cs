@@ -5,7 +5,8 @@
 //
 //   1. Settings      (your GameSettings file, or defaults)
 //   2. Map           (ground, trees, rocks)
-//   3. Systems       (clock, food, resources, buildings, villagers)
+//   3. Systems       (clock, food, resources, buildings, villagers,
+//                     records, kingdoms, military)
 //   4. Starting town (Chieftain's Hut + king, queen and 15 villagers)
 //   5. Camera + input + UI
 //
@@ -42,6 +43,9 @@ public class KinfolkBootstrap : MonoBehaviour
         systems.AddComponent<GridMap>();
         systems.AddComponent<BuildingManager>();
         systems.AddComponent<VillagerManager>();
+        systems.AddComponent<HallOfRecords>();     // before anyone spawns, so it records everyone
+        systems.AddComponent<KingdomManager>();    // the other kingdoms + diplomacy
+        systems.AddComponent<MilitaryManager>();   // army, battles, spies
         systems.AddComponent<SeasonVisuals>();
 
         // ---- 4. Starting town ----
@@ -66,6 +70,8 @@ public class KinfolkBootstrap : MonoBehaviour
         ui.AddComponent<BottomBarUI>();
         ui.AddComponent<InfoPanelUI>();
         ui.AddComponent<AlertsUI>();
+        ui.AddComponent<TabWindowUI>();   // Kingdom / People / Diplomacy / Military / Records
+        ui.AddComponent<BattleUI>();
 
         GameEvents.RaiseNotify("Welcome! Tap BUILD to place a Farm, then tap it to assign workers.", GameEvents.News);
     }

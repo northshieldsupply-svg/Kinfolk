@@ -13,7 +13,26 @@ public enum ResourceType
     Wood,
     Stone,
     Food,
-    // Later: Iron, Gold, Salt, Herbs, Horses, Spices, Silk, Gems ...
+    Gold,   // made by the royal seat and trade, used for diplomacy (never for construction)
+    // Later: Iron, Salt, Herbs, Horses, Spices, Silk, Gems ...
+}
+
+// Treaties with another kingdom (diplomacy-first design: treaties come before merging).
+public enum TreatyStatus
+{
+    None,
+    TradePact,
+    Alliance,
+}
+
+// What happened to a rival kingdom.
+public enum KingdomFate
+{
+    Independent,
+    Vassal,      // beaten in war, pays you tribute, may rebel
+    United,      // joined you peacefully
+    Conquered,   // taken by war, its people joined you
+    Collapsed,   // fell apart on its own, its land is free
 }
 
 public enum Season

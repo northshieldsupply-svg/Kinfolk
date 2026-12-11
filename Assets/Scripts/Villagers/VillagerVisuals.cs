@@ -51,6 +51,7 @@ public static class VillagerVisuals
             case ResourceType.Wood: return new Color(0.55f, 0.36f, 0.2f);
             case ResourceType.Stone: return new Color(0.65f, 0.65f, 0.68f);
             case ResourceType.Food: return new Color(0.95f, 0.8f, 0.3f);
+            case ResourceType.Gold: return new Color(1f, 0.85f, 0.1f);
             default: return Color.white;
         }
     }

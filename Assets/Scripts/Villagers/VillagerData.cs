@@ -52,6 +52,9 @@ public class VillagerData
 
     public string[] traits = new string[3];
 
+    [Tooltip("The kingdom this person came from. Empty = born in your kingdom.")]
+    public string origin = "";
+
     // Only filled in for the king (and later heirs). The six agreed ruler stats.
     public RulerStats ruler;
 

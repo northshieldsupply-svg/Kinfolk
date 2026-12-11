@@ -32,6 +32,14 @@ public class GameSettings : ScriptableObject
     public int startWood = 150;
     public int startStone = 40;
     public int startFood = 200;
+    public int startGold = 60;
+
+    [Header("Kingdoms and diplomacy")]
+    public int rivalKingdoms = 10;
+    [Tooltip("Gold the royal seat makes every season.")]
+    public int goldPerSeason = 8;
+    public int goldPerTradePact = 3;
+    public int goldPerVassal = 5;
     [Tooltip("Commoners at the start (the king and queen come on top of this).")]
     public int startingVillagers = 15;
 

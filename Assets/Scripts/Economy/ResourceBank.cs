@@ -17,6 +17,8 @@ public class ResourceBank : MonoBehaviour
     float[] amounts;
     // What we had when the current season started, for the trend arrows.
     float[] atSeasonStart;
+    // Everything ever added (for the Hall of Records: "gold/food gathered in this reign").
+    float[] totalGathered;
 
     void Awake()
     {
@@ -24,10 +26,12 @@ public class ResourceBank : MonoBehaviour
         int count = Enum.GetValues(typeof(ResourceType)).Length;
         amounts = new float[count];
         atSeasonStart = new float[count];
+        totalGathered = new float[count];
 
         amounts[(int)ResourceType.Wood] = Game.Settings.startWood;
         amounts[(int)ResourceType.Stone] = Game.Settings.startStone;
         amounts[(int)ResourceType.Food] = Game.Settings.startFood;
+        amounts[(int)ResourceType.Gold] = Game.Settings.startGold;
         Array.Copy(amounts, atSeasonStart, count);
 
         GameEvents.SeasonChanged += OnSeasonChanged;
@@ -53,7 +57,10 @@ public class ResourceBank : MonoBehaviour
     public void Add(ResourceType type, float amount)
     {
         amounts[(int)type] += amount;
+        if (amount > 0f) totalGathered[(int)type] += amount;
     }
+
+    public float TotalGathered(ResourceType type) => totalGathered[(int)type];
 
     // Takes up to "amount". Returns how much was actually taken
     // (less than asked if we ran short).
